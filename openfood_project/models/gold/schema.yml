@@ -27,55 +27,124 @@ models:
         description: Whether this is the current version
 
   - name: dim_brand
-    description: Brand dimension with SCD Type 2
+    description: Brand Type 1 dimension. Source only provides brand_name, so no SCD2 history is tracked.
     columns:
       - name: brand_sk
         description: Surrogate key for brand
         tests:
           - unique
+          - not_null
       - name: brand_name
         description: Brand name
-      - name: valid_from
-        description: When this brand version became valid
-      - name: valid_to
-        description: When this brand version expired (null if current)
-      - name: is_current
-        description: Whether this is the current version
+        tests:
+          - not_null
 
   - name: dim_category
-    description: Category dimension with SCD Type 2
+    description: Category Type 1 dimension. Source only provides category_name, so no SCD2 history is tracked.
     columns:
       - name: category_sk
         description: Surrogate key for category
         tests:
           - unique
+          - not_null
       - name: category_name
         description: Category name
-      - name: valid_from
-        description: When this category version became valid
-      - name: valid_to
-        description: When this category version expired (null if current)
-      - name: is_current
-        description: Whether this is the current version
+        tests:
+          - not_null
 
   - name: dim_country
-    description: Country dimension with SCD Type 2
+    description: Country Type 1 dimension. Source only provides country_code, so no SCD2 history is tracked.
     columns:
       - name: country_sk
         description: Surrogate key for country
         tests:
           - unique
+          - not_null
       - name: country_code
         description: Country code
-      - name: valid_from
-        description: When this country version became valid
-      - name: valid_to
-        description: When this country version expired (null if current)
-      - name: is_current
-        description: Whether this is the current version
+        tests:
+          - not_null
+
+  - name: bridge_product_brand
+    description: Bridge table for product-to-brand many-to-many relationships
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - product_id
+              - brand_sk
+    columns:
+      - name: product_id
+        description: Joins to fact_nutrition.product_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_nutrition')
+                field: product_id
+      - name: brand_sk
+        description: Foreign key to dim_brand
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_brand')
+                field: brand_sk
+
+  - name: bridge_product_category
+    description: Bridge table for product-to-category many-to-many relationships
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - product_id
+              - category_sk
+    columns:
+      - name: product_id
+        description: Joins to fact_nutrition.product_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_nutrition')
+                field: product_id
+      - name: category_sk
+        description: Foreign key to dim_category
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_category')
+                field: category_sk
+
+  - name: bridge_product_country
+    description: Bridge table for product-to-country many-to-many relationships
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - product_id
+              - country_sk
+    columns:
+      - name: product_id
+        description: Joins to fact_nutrition.product_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_nutrition')
+                field: product_id
+      - name: country_sk
+        description: Foreign key to dim_country
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_sk
 
   - name: fact_nutrition
-    description: Nutrition facts bridge table - connects products with brands, categories, and countries
+    description: Nutrition facts, one row per product. Join brands, categories and countries through the bridge tables.
     columns:
       - name: fact_id
         description: Fact table ID
@@ -83,16 +152,21 @@ models:
           - unique
           - not_null
       - name: product_sk
-        description: Foreign key to dim_product
-      - name: brand_sk
-        description: Foreign key to dim_brand
-      - name: category_sk
-        description: Foreign key to dim_category
-      - name: country_sk
-        description: Foreign key to dim_country
+        description: Foreign key to the current version in dim_product
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_sk
+      - name: product_id
+        description: Natural key - joins to the bridge tables
+        tests:
+          - unique
+          - not_null
       - name: energy_100g
-        description: Energy in kcal per 100g
+        description: Energy in kJ per 100g
       - name: sugars_100g
         description: Sugar content in grams per 100g
       - name: load_time
-        description: When the fact was loaded
+        description: When the source file was written to S3
