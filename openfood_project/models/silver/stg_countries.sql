@@ -3,21 +3,11 @@
     schema='silver'
 ) }}
 
-with products as (
-    select 
-        id as product_id,
-        code as product_code,
-        product_name,
-        countries
-    from {{ ref('stg_products') }}
-    where countries is not null and trim(countries) != ''
-)
-
 select
-    product_id,
-    product_code,
-    trim(country_code) as country_code,
-    current_timestamp() as loaded_at
-from products,
-lateral flatten(input => split(countries, ',')) as f(country_code)
-where trim(country_code) != ''
+    p.id as product_id,
+    p.code as product_code,
+    trim(f.value::string) as country_code,
+    p.loaded_at
+from {{ ref('stg_products') }} p,
+lateral flatten(input => split(p.countries, ',')) f
+where trim(f.value::string) != ''

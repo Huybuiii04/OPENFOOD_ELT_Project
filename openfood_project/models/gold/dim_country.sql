@@ -3,11 +3,9 @@
     schema='gold'
 ) }}
 
--- Use dbt snapshot for automatic SCD Type 2 tracking
-select
+-- Type 1 dimension: country has no changing attributes in source data.
+select distinct
     {{ dbt_utils.generate_surrogate_key(['country_code']) }} as country_sk,
-    country_code,
-    dbt_valid_from as valid_from,
-    dbt_valid_to as valid_to,
-    case when dbt_valid_to is null then true else false end as is_current
-from {{ ref('snap_countries') }}
+    country_code
+from {{ ref('stg_countries') }}
+where country_code is not null and trim(country_code) != ''

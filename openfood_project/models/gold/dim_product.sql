@@ -5,7 +5,7 @@
 
 -- Use dbt snapshot for automatic SCD Type 2 tracking
 select
-    {{ dbt_utils.generate_surrogate_key(['id']) }} as product_sk,
+    {{ dbt_utils.generate_surrogate_key(['id', 'dbt_valid_from']) }} as product_sk,
     id as product_id,
     code,
     product_name,

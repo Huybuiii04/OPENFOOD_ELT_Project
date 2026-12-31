@@ -1,15 +1,22 @@
-Welcome to your new dbt project!
+# openfood_project (dbt)
 
-### Using the starter project
+Transforms `FOOD.RAW.PRODUCTS_RAW` in Snowflake into SILVER and GOLD tables.
+See the [main README](../README.md) for the full pipeline and setup.
 
-Try running the following commands:
-- dbt run
-- dbt test
+| Folder | Content |
+|--------|---------|
+| `models/silver` | Cleaned products, plus one row per product and brand, category or country |
+| `models/gold` | Dimensions, bridge tables and `fact_nutrition` |
+| `models/monitoring` | Duplicate check report |
+| `snapshots` | `snap_products`, the SCD Type 2 history behind `dim_product` |
+| `macros` | Text cleaning and schema naming |
+| `tests` | Nutrition value range check |
 
+Run from this folder, with `../.env` filled in:
 
-### Resources:
-- Learn more about dbt [in the docs](https://docs.getdbt.com/docs/introduction)
-- Check out [Discourse](https://discourse.getdbt.com/) for commonly asked questions and answers
-- Join the [chat](https://community.getdbt.com/) on Slack for live discussions and support
-- Find [dbt events](https://events.getdbt.com) near you
-- Check out [the blog](https://blog.getdbt.com/) for the latest news on dbt's development and best practices
+```bash
+dbt deps
+dotenv -f ../.env run -- dbt build --profiles-dir .
+```
+
+Use `dbt build` rather than `dbt run`: `dim_product` needs the snapshot, which `dbt run` skips.

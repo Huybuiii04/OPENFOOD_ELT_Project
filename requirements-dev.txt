@@ -1,0 +1,5 @@
+-r requirements.txt
+aiohttp==3.9.5
+duckdb==2.0.1
+pytest==9.2.0
+sqlglot==30.41.0

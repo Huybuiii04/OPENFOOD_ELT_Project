@@ -3,11 +3,9 @@
     schema='gold'
 ) }}
 
--- Use dbt snapshot for automatic SCD Type 2 tracking
-select
+-- Type 1 dimension: category has no stable ID or changing attributes in source data.
+select distinct
     {{ dbt_utils.generate_surrogate_key(['category_name']) }} as category_sk,
-    category_name,
-    dbt_valid_from as valid_from,
-    dbt_valid_to as valid_to,
-    case when dbt_valid_to is null then true else false end as is_current
-from {{ ref('snap_categories') }}
+    category_name
+from {{ ref('stg_categories') }}
+where category_name is not null and trim(category_name) != ''
