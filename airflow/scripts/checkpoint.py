@@ -1,8 +1,17 @@
 import json
+import re
 from airflow.providers.amazon.aws.hooks.s3 import S3Hook
 
 BUCKET_NAME = "raw-food-project"
 KEY = "checkpoint/checkpoint.json"
+BATCH_PREFIX = "bronze/product_part_"
+DEFAULT_CHECKPOINT = {"last_crawled_page": 0, "next_batch_number": 1}
+
+def next_batch_from_s3(s3):
+    """Next free batch number, for checkpoints written before next_batch_number existed."""
+    keys = s3.list_keys(bucket_name=BUCKET_NAME, prefix=BATCH_PREFIX) or []
+    numbers = [int(m.group(1)) for m in (re.search(r"product_part_(\d+)\.csv$", k) for k in keys) if m]
+    return max(numbers, default=0) + 1
 
 def load_checkpoint(aws_conn_id = "aws_default"):
     s3 = S3Hook(aws_conn_id=aws_conn_id)
@@ -17,17 +26,25 @@ def load_checkpoint(aws_conn_id = "aws_default"):
     # Nếu checkpoint chưa tồn tại, bắt đầu từ trang 1
     try:
         if not s3.check_for_key(KEY, BUCKET_NAME):
-            return 1
+            return DEFAULT_CHECKPOINT.copy()
         
         data = s3.read_key(KEY, BUCKET_NAME)
-        return json.loads(data).get("last_crawled_page", 1)
+        checkpoint = json.loads(data)
+        if "next_batch_number" not in checkpoint:
+            checkpoint["next_batch_number"] = next_batch_from_s3(s3)
+        return {
+            "last_crawled_page": int(checkpoint.get("last_crawled_page", 0)),
+            "next_batch_number": int(checkpoint["next_batch_number"]),
+        }
     except Exception as e:
-        # Nếu lỗi HeadObject (403) hoặc lỗi khác, bắt đầu từ trang 1
-        print(f"Checkpoint load error (will start from page 1): {str(e)}")
-        return 1
+        # If checkpoint cannot be read, fail the task instead of risking duplicate/ skipped uploads.
+        raise RuntimeError(f"Checkpoint load error: {str(e)}") from e
 
-def save_checkpoint(last_crawled_page, aws_conn_id="aws_default"):
-    payload = json.dumps({"last_crawled_page": last_crawled_page})
+def save_checkpoint(last_crawled_page, next_batch_number, aws_conn_id="aws_default"):
+    payload = json.dumps({
+        "last_crawled_page": last_crawled_page,
+        "next_batch_number": next_batch_number,
+    })
     
     s3 = S3Hook(aws_conn_id=aws_conn_id)
     
@@ -38,10 +55,6 @@ def save_checkpoint(last_crawled_page, aws_conn_id="aws_default"):
             bucket_name=BUCKET_NAME,
             replace=True
         )
-        print(f"Checkpoint saved: page {last_crawled_page}")
+        print(f"Checkpoint saved: page {last_crawled_page}, next batch {next_batch_number}")
     except Exception as e:
-        # Lỗi upload checkpoint (InvalidAccessKeyId, etc) - log nhưng không crash
-        print(f"Checkpoint save error (page {last_crawled_page}): {str(e)}")
-    except Exception as e:
-        # If checkpoint save fails, just log and continue
-        print(f"Checkpoint save error (progress not saved): {str(e)}")
+        raise RuntimeError(f"Checkpoint save error (page {last_crawled_page}): {str(e)}") from e
