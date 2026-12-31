@@ -26,9 +26,11 @@ sources:
           - name: nutriscore_grade
             description: Nutriscore grade (A-E)
           - name: energy_100g
-            description: Energy in kcal per 100g
+            description: Energy in kJ per 100g
           - name: sugars_100g
             description: Sugar content in grams per 100g
+          - name: loaded_at
+            description: When the source file was written to S3
 
 models:
   - name: stg_products
@@ -43,8 +45,16 @@ models:
         description: Product barcode code
       - name: product_name
         description: Product name
+        tests:
+          - not_null
       - name: nutriscore_grade
         description: Nutriscore grade (uppercase)
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['A', 'B', 'C', 'D', 'E']
+              config:
+                where: "nutriscore_grade is not null"
 
   - name: stg_brands
     description: Exploded brands from products
