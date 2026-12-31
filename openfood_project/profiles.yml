@@ -1,17 +1,16 @@
-# Snowflake connection profile for openfood_project
-# Account: SB30236, Region: AWS_AP_SOUTHEAST_1
-
+# Credentials come from environment variables (see ../.env.example).
+# Load them with: dotenv -f ../.env run -- dbt build
 openfood_project:
   target: dev
   outputs:
     dev:
       type: snowflake
-      account: sb30236.ap-southeast-1
-      user: huybuii04
-      password: "NR!A.XNmM5zdEdw"
-      role: ACCOUNTADMIN
-      database: FOOD
-      warehouse: COMPUTE_WH
-      schema: RAW
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'ACCOUNTADMIN') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'FOOD') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'COMPUTE_WH') }}"
+      schema: "{{ env_var('SNOWFLAKE_SCHEMA', 'RAW') }}"
       threads: 4
       client_session_keep_alive: False
